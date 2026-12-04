@@ -136,6 +136,7 @@ details summary{cursor:pointer;font-weight:500;font-size:16px;padding:2px 0}
 <label for="model">Chat model</label>
 <input id="model" type="text" autocomplete="off">
 <label for="srv">Server address (Render)</label><input id="srv" type="text" autocomplete="off" placeholder="https://your-service.onrender.com">
+<label for="wk">AI server address (Cloudflare Worker)</label><input id="wk" type="text" autocomplete="off" placeholder="https://arjun-ai.yourname.workers.dev">
 <div class="row"><input type="checkbox" id="search"><label for="search">Let Arjun search the internet</label></div>
 <div class="note">The key stays only on this phone and is never shown again.</div>
 </details></section>
@@ -620,9 +621,47 @@ async function askServer(srv, body, onDelta){
   onDelta(txt);
   return txt;
 }
+var DEFAULT_WK = "";
+async function askWorker(wk, att, live, onDelta){
+  var tok = "";
+  try{ tok = await user.getIdToken(); }catch(e){}
+  var hist = recent().map(function(m){ return {role: m.role, text: m.text}; });
+  var body = {system: CHARACTER.prompt + (live ? LIVE_RULE : TEXT_RULE) + memoryText(), messages: hist, maxTokens: live ? 220 : 2048, search: load("search") === "1"};
+  if(att){
+    if(att.text != null && hist.length){ hist[hist.length - 1].text += "\n\n[File: " + att.name + "]\n" + att.text; }
+    else if(att.text == null){ body.att = {mime: att.mime, data: att.data}; }
+  }
+  var res = await fetch(wk + "/v1/chat", {method: "POST", headers: {"Content-Type": "application/json", "Authorization": "Bearer " + tok}, body: JSON.stringify(body)});
+  if(!res.ok){
+    var d = await res.json().catch(function(){ return null; });
+    throw new Error((d && d.error) || "Server error " + res.status);
+  }
+  var reader = res.body.getReader(), dec = new TextDecoder(), buf = "", full = "";
+  function eat(chunk){
+    chunk.split(/\r?\n/).forEach(function(l){
+      if(l.indexOf("data:") !== 0){ return; }
+      var j; try{ j = JSON.parse(l.slice(5)); }catch(e){ return; }
+      if(j.error){ throw new Error(j.error); }
+      if(j.t){ full += j.t; onDelta(j.t); }
+    });
+  }
+  while(true){
+    var r = await reader.read();
+    if(r.done){ break; }
+    buf += dec.decode(r.value, {stream: true});
+    var ev = buf.split(/\r?\n\r?\n/);
+    buf = ev.pop();
+    ev.forEach(eat);
+  }
+  eat(buf);
+  if(!full){ throw new Error("No answer came back. Try again."); }
+  return full;
+}
 async function askStream(att, onDelta){
   var live = liveOn;
   var srv = srvBase();
+  var wk = (load("wk") || DEFAULT_WK).replace(/\/+$/, "");
+  if(wk){ return askWorker(wk, att, live, onDelta); }
   if(srv){ return askServer(srv, chatBody(att, live), onDelta); }
   if(!(att && att.text == null) && load("search") !== "1" && window.Router && Router.load().some(function(p){ return p.on && p.key; })){
     var hist = recent().map(function(m){ return {role: m.role, text: m.text}; });
@@ -662,10 +701,10 @@ async function askStream(att, onDelta){
 async function handle(text){
   text = (text || "").trim();
   if((!text && !pendingAtt) || busy){ return; }
-  if(!load("gkey") && !srvBase() && !(window.Router && Router.load().some(function(p){ return p.on && p.key; }))){ openSettings(true); return; }
+  if(!load("gkey") && !srvBase() && !(load("wk") || DEFAULT_WK) && !(window.Router && Router.load().some(function(p){ return p.on && p.key; }))){ openSettings(true); return; }
   if(!text){ text = "Sir, please look at this file and tell me what you see."; }
   var imgM = text.match(/^(?:\/image\s+|draw\s+|generate (?:an? )?image of\s+|create (?:an? )?image of\s+)([\s\S]+)/i);
-  if(imgM && srvBase()){ return makePicture(text, imgM[1].trim()); }
+  if(imgM && (srvBase() || wkBase())){ return makePicture(text, imgM[1].trim()); }
   busy = true; $("b").disabled = true;
   var att = pendingAtt; pendingAtt = null; showAtt();
   if(!att && liveOn){ att = grabFrame(); }
@@ -698,6 +737,7 @@ async function handle(text){
     });
     msgs.push({role: "model", text: answer});
     addDownloads(wait, answer);
+    addDocx(wait, answer, text);
     if(msgs.length > 400){ msgs.splice(0, msgs.length - 400); }
     saveChat();
     busy = false; $("b").disabled = false;
@@ -730,6 +770,8 @@ function openSettings(api){
   maskState();
   $("model").value = load("gmodel2") || DEFAULT_MODEL;
   $("srv").value = load("srv") || "";
+  $("wk").value = load("wk") || "";
+  $("provBox").style.display = (load("wk") || DEFAULT_WK) ? "none" : "";
   $("search").checked = load("search") === "1";
   renderMemory();
   if(window.Router){ Router.mountSettings($("provList")); }
@@ -740,6 +782,7 @@ function openSettings(api){
 $("done").onclick = function(){
   store("gmodel2", $("model").value.trim() || DEFAULT_MODEL);
   store("srv", $("srv").value.trim() || null);
+  store("wk", $("wk").value.trim() || null);
   store("search", $("search").checked ? "1" : "0");
   $("settings").classList.remove("open");
   if(!msgs.length){ showHint(); }
@@ -1173,7 +1216,9 @@ async function makePicture(text, prompt){
   bubble("u", text);
   var w = bubble("a", "Creating the picture, Sir…");
   try{
-    var r = await fetch(srvBase() + "/image", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({prompt: prompt})});
+    var wk2 = wkBase(), hd = {"Content-Type": "application/json"};
+    if(wk2){ try{ hd.Authorization = "Bearer " + await user.getIdToken(); }catch(e){} }
+    var r = await fetch(wk2 ? wk2 + "/v1/image" : srvBase() + "/image", {method: "POST", headers: hd, body: JSON.stringify({prompt: prompt})});
     var d = await r.json().catch(function(){ return null; });
     if(!r.ok){ throw new Error((d && d.error) || "Image failed."); }
     w.textContent = "";
@@ -1223,12 +1268,105 @@ function grabFrame(){
 }
 
 // Code downloads under an answer
+/* Word (.docx) maker: builds a real .docx file on the phone, free and unlimited. */
+var CRC_T = null;
+function crc32(u8){
+  if(!CRC_T){ CRC_T = []; for(var n = 0; n < 256; n++){ var c = n; for(var k = 0; k < 8; k++){ c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; } CRC_T[n] = c >>> 0; } }
+  var crc = 0xFFFFFFFF;
+  for(var i = 0; i < u8.length; i++){ crc = CRC_T[(crc ^ u8[i]) & 255] ^ (crc >>> 8); }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+function zipStore(files){
+  var te = new TextEncoder(), parts = [], cen = [], off = 0, total = 0;
+  files.forEach(function(f){
+    var nm = te.encode(f.name), crc = crc32(f.data);
+    var h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true);
+    h.setUint16(12, 0x21, true); h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true);
+    h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+    parts.push(new Uint8Array(h.buffer), nm, f.data);
+    var c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+    c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true);
+    c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    cen.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + f.data.length;
+  });
+  var cenSize = 0;
+  cen.forEach(function(x){ cenSize += x.length; });
+  var e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, cenSize, true); e.setUint32(16, off, true);
+  var all = parts.concat(cen, [new Uint8Array(e.buffer)]);
+  all.forEach(function(x){ total += x.length; });
+  var out = new Uint8Array(total), p = 0;
+  all.forEach(function(x){ out.set(x, p); p += x.length; });
+  return out;
+}
+function xesc(s){ return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function runsXml(text, base){
+  var out = "", re = /\*\*([^*]+)\*\*|`([^`]+)`/g, last = 0, m;
+  function run(t, extra){ if(t){ out += '<w:r><w:rPr>' + base + extra + '</w:rPr><w:t xml:space="preserve">' + xesc(t) + '</w:t></w:r>'; } }
+  while((m = re.exec(text))){
+    run(text.slice(last, m.index), "");
+    if(m[1] !== undefined){ run(m[1], "<w:b/>"); } else { run(m[2], '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/>'); }
+    last = re.lastIndex;
+  }
+  run(text.slice(last), "");
+  return out;
+}
+function makeDocxBytes(md){
+  var te = new TextEncoder(), body = "", inCode = false;
+  String(md).replace(/\r/g, "").split("\n").forEach(function(line){
+    if(/^```/.test(line)){ inCode = !inCode; return; }
+    var base = "", t = line, ppr = "";
+    if(inCode){
+      body += '<w:p><w:r><w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/><w:sz w:val="20"/></w:rPr><w:t xml:space="preserve">' + xesc(line) + '</w:t></w:r></w:p>';
+      return;
+    }
+    var h = t.match(/^(#{1,3})\s+(.*)$/);
+    if(h){ base = "<w:b/><w:sz w:val=\"" + (h[1].length === 1 ? 36 : h[1].length === 2 ? 30 : 26) + "\"/>"; t = h[2]; ppr = '<w:pPr><w:spacing w:before="240" w:after="80"/></w:pPr>'; }
+    else if(/^\s*[-*]\s+/.test(t)){ t = "\u2022 " + t.replace(/^\s*[-*]\s+/, ""); ppr = '<w:pPr><w:ind w:left="360"/></w:pPr>'; }
+    else if(/^\s*\d+[.)]\s+/.test(t)){ ppr = '<w:pPr><w:ind w:left="360"/></w:pPr>'; }
+    body += '<w:p>' + ppr + runsXml(t, base) + '</w:p>';
+  });
+  var ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  var doc = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ' + ns + '><w:body>' + body + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>';
+  var types = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+  var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+  return zipStore([
+    {name: "[Content_Types].xml", data: te.encode(types)},
+    {name: "_rels/.rels", data: te.encode(rels)},
+    {name: "word/document.xml", data: te.encode(doc)}
+  ]);
+}
+function saveBlob(blob, name){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+}
+function addDocx(el, answer, userText){
+  if(answer.length < 120 && !/word|docx|document|file/i.test(userText || "")){ return; }
+  function btn(label, fn){
+    var b = document.createElement("button");
+    b.type = "button"; b.textContent = label;
+    b.style.cssText = "margin-top:8px;margin-right:8px;font-size:13px;padding:6px 12px";
+    b.onclick = fn; el.appendChild(b);
+  }
+  btn("Download Word (.docx)", function(){
+    saveBlob(new Blob([makeDocxBytes(answer)], {type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}), "arjun-document.docx");
+  });
+  btn("Download text (.txt)", function(){ saveBlob(new Blob([answer], {type: "text/plain"}), "arjun-document.txt"); });
+}
+
+function wkBase(){ return (load("wk") || DEFAULT_WK).replace(/\/+$/, ""); }
 function addDownloads(el, answer){
   var re = /```([\w+-]*)\n([\s\S]*?)```/g, m, i = 0;
   while((m = re.exec(answer))){
     i++;
     var lang = (m[1] || "").toLowerCase();
-    var ext = {html:"html", javascript:"js", js:"js", python:"py", py:"py", css:"css", json:"json", java:"java", cpp:"cpp", c:"c", typescript:"ts", ts:"ts", sql:"sql", bash:"sh", sh:"sh", xml:"xml", md:"md"}[lang] || "txt";
+    var ext = {html:"html", javascript:"js", js:"js", python:"py", py:"py", css:"css", json:"json", java:"java", cpp:"cpp", c:"c", typescript:"ts", ts:"ts", sql:"sql", bash:"sh", sh:"sh", xml:"xml", md:"md", csv:"csv", markdown:"md"}[lang] || "txt";
     var b = document.createElement("button");
     b.type = "button";
     b.textContent = "Download code" + (i > 1 ? " " + i : "") + " (." + ext + ")";
