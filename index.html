@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Real AI</title>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#d4620a">
+<meta name="theme-color" content="#000000">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 :root{--bg:#faf9f5;--panel:#ffffff;--text:#1f1e1d;--muted:#73726c;--line:#e3e1d8;--user:#efede4;--acc:#d4620a;--accText:#ffffff;box-sizing:border-box}
-@media (prefers-color-scheme:dark){:root{--bg:#262624;--panel:#30302e;--text:#eeede8;--muted:#a3a198;--line:#43423e;--user:#3a3936;--acc:#f0883a;--accText:#1a0e03;color-scheme:dark}}
+@media all{:root{--bg:#262624;--panel:#30302e;--text:#eeede8;--muted:#a3a198;--line:#43423e;--user:#3a3936;--acc:#f0883a;--accText:#1a0e03;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;height:100%;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -97,8 +97,8 @@ details summary{cursor:pointer;font-weight:500;font-size:16px;padding:2px 0}
 .ci button{border:0;background:transparent;padding:6px 10px;font-size:18px;color:var(--muted)}
 .dbot{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line)}
 .dbot button{flex:1}
-#login{z-index:20;background:var(--bg);align-items:center;justify-content:center;padding:20px;overflow-y:auto}
-.lgbox{width:100%;max-width:380px;text-align:center}
+#login{z-index:20;background:var(--bg);align-items:center;justify-content:flex-start;padding:20px;overflow-y:auto}
+.lgbox{width:100%;max-width:380px;text-align:center;margin:auto 0}
 .lgav{width:96px;height:96px;border-radius:50%;border:3px solid var(--acc);margin-bottom:8px}
 .lgbox h1{margin:6px 0;font-weight:500;font-size:28px}
 .lgbox p{color:var(--muted);margin:6px 0 18px}
@@ -119,9 +119,9 @@ details summary{cursor:pointer;font-weight:500;font-size:16px;padding:2px 0}
 
 :root{--hudrgb:255,157,28;--hud:#ff9d1c;--hud2:#ffd08a;--hudt:#ffe9cc}
 :root[data-char="viktor"]{--hudrgb:176,196,214;--hud:#b8c7d6;--hud2:#dfe8f0;--hudt:#eef3f7;--acc:#5f7385;--accText:#ffffff}
-@media (prefers-color-scheme:dark){:root[data-char="viktor"]{--acc:#aebfce;--accText:#0f1720}}
-#pick{z-index:12;background:var(--bg);align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
-.pkbox{width:100%;max-width:420px;margin:auto}
+@media all{:root[data-char="viktor"]{--acc:#aebfce;--accText:#0f1720}}
+#pick{z-index:12;background:var(--bg);align-items:center;justify-content:flex-start;padding:20px;overflow-y:auto}
+.pkbox{width:100%;max-width:420px;margin:auto 0}
 .pkbox h2{font-weight:500;margin:0 0 4px}
 .pkc{display:flex;gap:12px;align-items:center;width:100%;text-align:left;padding:12px;margin:10px 0;border-radius:16px}
 .pkc img{width:64px;height:64px;border-radius:50%;border:2px solid var(--acc);flex:none;object-fit:cover}
@@ -129,7 +129,7 @@ details summary{cursor:pointer;font-weight:500;font-size:16px;padding:2px 0}
 .pkc span{font-size:13px;color:var(--muted)}
 
 :root[data-char="both"]{--hudrgb:190,178,235;--hud:#beb2eb;--hud2:#e0d9f7;--hudt:#f1edfc;--acc:#6a5fb0;--accText:#ffffff}
-@media (prefers-color-scheme:dark){:root[data-char="both"]{--acc:#b3a9e6;--accText:#17142b}}
+@media all{:root[data-char="both"]{--acc:#b3a9e6;--accText:#17142b}}
 #hdrAv2{width:38px;height:38px;border-radius:50%;border:2px solid var(--acc);margin-left:-14px;display:none;object-fit:cover}
 :root[data-char="both"] #hdrAv2{display:block}
 #fig2{display:none;height:100%;position:relative;animation:float 3.2s ease-in-out infinite .6s;filter:drop-shadow(0 0 14px rgba(var(--hudrgb),.5))}
@@ -154,7 +154,9 @@ details summary{cursor:pointer;font-weight:500;font-size:16px;padding:2px 0}
 :root[data-char="marcus"]{--hudrgb:170,80,255;--hud:#aa50ff;--hud2:#d9b3ff;--hudt:#f1e3ff;--acc:#6e2fd1;--accText:#ffffff}
 :root[data-char="yuki"]{--hudrgb:255,150,190;--hud:#ff96be;--hud2:#ffd0e2;--hudt:#fff0f6;--acc:#c2467a;--accText:#ffffff}
 :root[data-char="valentina"]{--hudrgb:255,60,100;--hud:#ff3c64;--hud2:#ffb0c2;--hudt:#ffe5eb;--acc:#c1123b;--accText:#ffffff}
-@media (prefers-color-scheme:dark){:root[data-char="jazz"]{--acc:#ff6cc8;--accText:#2a0a1e}:root[data-char="chen"]{--acc:#ff7a70;--accText:#2b0a08}:root[data-char="layla"]{--acc:#4be08f;--accText:#06210f}:root[data-char="jake"]{--acc:#6aa6ff;--accText:#071a3a}:root[data-char="edward"]{--acc:#8ea8ee;--accText:#0b1430}:root[data-char="marcus"]{--acc:#c08cff;--accText:#1b0a33}:root[data-char="yuki"]{--acc:#ffa6c8;--accText:#33101f}:root[data-char="valentina"]{--acc:#ff7a97;--accText:#33060f}}
+@media all{:root[data-char="jazz"]{--acc:#ff6cc8;--accText:#2a0a1e}:root[data-char="chen"]{--acc:#ff7a70;--accText:#2b0a08}:root[data-char="layla"]{--acc:#4be08f;--accText:#06210f}:root[data-char="jake"]{--acc:#6aa6ff;--accText:#071a3a}:root[data-char="edward"]{--acc:#8ea8ee;--accText:#0b1430}:root[data-char="marcus"]{--acc:#c08cff;--accText:#1b0a33}:root[data-char="yuki"]{--acc:#ffa6c8;--accText:#33101f}:root[data-char="valentina"]{--acc:#ff7a97;--accText:#33060f}}
+
+:root{--bg:#000000;--panel:#0d0d0d;--text:#eeede8;--muted:#a3a198;--line:#2b2b2b;--user:#1c1c1c;color-scheme:dark}
 </style>
 </head>
 <body>
@@ -1411,7 +1413,9 @@ async function cloudPull(){
 function cloudPush(){
   if(!cloudReady || !fbDb || !user){ return; }
   clearTimeout(pushT);
+  var pushUser = user;
   pushT = setTimeout(function(){
+    if(!user || user !== pushUser){ return; }
     fbDb.collection("users").doc(user.uid).set({
       name: user.displayName || pendingName || "",
       email: user.email || "",
@@ -1489,9 +1493,17 @@ function authMsg(e){
     "auth/user-not-found": "Email or password is wrong.",
     "auth/operation-not-allowed": "Email/Password sign-in is not turned on in Firebase.",
     "auth/network-request-failed": "No internet. Please check your connection.",
-    "auth/too-many-requests": "Too many tries. Please wait and try again."
+    "auth/too-many-requests": "Too many tries. Please wait and try again.",
+    "auth/missing-password": "Please enter your password.",
+    "auth/user-disabled": "This account has been disabled.",
+    "auth/unauthorized-domain": "This website address is not allowed in Firebase. Add it under Authentication, Settings, Authorized domains.",
+    "auth/invalid-api-key": "The Firebase API key in the app is not valid.",
+    "auth/api-key-not-valid": "The Firebase API key in the app is not valid.",
+    "auth/configuration-not-found": "Sign-in is not set up in Firebase yet. Open Authentication and tap Get started.",
+    "auth/admin-restricted-operation": "Creating accounts is turned off in Firebase."
   };
-  return m[c] || ("Problem: " + ((e && e.message) || c));
+  if(m[c]){ return m[c] + " (" + c + ")"; }
+  return "Problem: " + ((e && e.message) || c) + (c ? " (" + c + ")" : "");
 }
 function showForm(create){
   $("loginForm").hidden = create;
