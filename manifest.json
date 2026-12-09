@@ -1,21 +1,37 @@
 {
-  "name": "Real AI",
-  "short_name": "Real AI",
+  "id": "/my-ai/",
+  "name": "Arjun AI",
+  "short_name": "Arjun",
+  "description": "Your personal AI team: Arjun, Viktor, Jazz, Chen, Layla, Jake, Edward, Marcus, Yuki and Valentina.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#faf9f5",
+  "orientation": "portrait",
+  "background_color": "#1c1b19",
   "theme_color": "#d4620a",
+  "lang": "en",
+  "categories": [
+    "productivity",
+    "utilities"
+  ],
   "icons": [
     {
       "src": "icon-192.png",
       "sizes": "192x192",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
       "src": "icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
